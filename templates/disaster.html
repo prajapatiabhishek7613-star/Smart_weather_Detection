@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Disaster Risk Assessment</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .risk-container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .risk-header { text-align: center; margin-bottom: 30px; }
+        .risk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .risk-item { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); text-align: center; }
+        .risk-level { font-size: 24px; font-weight: bold; margin: 10px 0; }
+        .risk-level.Low { color: #28a745; }
+        .risk-level.Medium { color: #ffc107; }
+        .risk-level.High { color: #dc3545; }
+        .risk-level.Unknown { color: #6c757d; }
+        .alerts-section, .recommendations-section { background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 20px 0; }
+        .alert-item { background: #fff3cd; border: 1px solid #ffeaa7; padding: 10px; margin: 10px 0; border-radius: 4px; }
+        .recommendation-item { background: #d1ecf1; border: 1px solid #bee5eb; padding: 10px; margin: 10px 0; border-radius: 4px; }
+        .meta-info { text-align: center; color: #6c757d; margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <div class="risk-container">
+        <div class="risk-header">
+            <h1>Disaster Risk Assessment</h1>
+            <h2>{{ data.location }}</h2>
+            <p class="meta-info">{{ data.seasonal_factor }} | Last Updated: {{ data.last_updated }}</p>
+        </div>
+        
+        <div class="risk-grid">
+            <div class="risk-item">
+                <h3>🌊 Flood Risk</h3>
+                <p class="risk-level {{ data.flood_risk }}">{{ data.flood_risk }}</p>
+            </div>
+            <div class="risk-item">
+                <h3>🌵 Drought Risk</h3>
+                <p class="risk-level {{ data.drought_risk }}">{{ data.drought_risk }}</p>
+            </div>
+            <div class="risk-item">
+                <h3>🌀 Cyclone Risk</h3>
+                <p class="risk-level {{ data.cyclone_risk }}">{{ data.cyclone_risk }}</p>
+            </div>
+            <div class="risk-item">
+                <h3>🏔️ Earthquake Risk</h3>
+                <p class="risk-level {{ data.earthquake_risk }}">{{ data.earthquake_risk }}</p>
+            </div>
+            <div class="risk-item">
+                <h3>🔥 Heatwave Risk</h3>
+                <p class="risk-level {{ data.heatwave_risk }}">{{ data.heatwave_risk }}</p>
+            </div>
+            <div class="risk-item">
+                <h3>⚠️ Overall Risk</h3>
+                <p class="risk-level {{ data.overall_risk }}">{{ data.overall_risk }}</p>
+            </div>
+        </div>
+        
+        {% if data.alerts %}
+        <div class="alerts-section">
+            <h3>🚨 Active Alerts</h3>
+            {% for alert in data.alerts %}
+            <div class="alert-item">{{ alert }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        
+        {% if data.recommendations %}
+        <div class="recommendations-section">
+            <h3>💡 Recommendations</h3>
+            {% for recommendation in data.recommendations %}
+            <div class="recommendation-item">{{ recommendation }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    
+    <div style="text-align: center; margin: 30px 0;">
+        <a href="/dashboard" style="display: inline-block; padding: 12px 24px; background: #007bff; color: white; text-decoration: none; border-radius: 5px;">Back to Dashboard</a>
+    </div>
+</body>
+</html>

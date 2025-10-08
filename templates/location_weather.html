@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Location Weather</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <h2>Weather for {{ location }}</h2>
+    {% if not data %}
+        <div class="weather-detection">
+            <div class="radar-emoji">📡</div>
+            <div class="detecting-text">Detecting Weather...</div>
+        </div>
+    {% endif %}
+    {% if data %}
+        <div class="weather-info animated-card">
+            {% set condition = data.get('condition', '').lower() %}
+            <div class="weather-emoji" style="font-size: 3em;">
+                {% if 'sun' in condition %}
+                    ☀️
+                {% elif 'cloud' in condition %}
+                    ☁️
+                {% elif 'rain' in condition %}
+                    🌧️
+                {% elif 'storm' in condition %}
+                    ⛈️
+                {% elif 'snow' in condition %}
+                    ❄️
+                {% elif 'fog' in condition or 'mist' in condition %}
+                    🌫️
+                {% else %}
+                    🌡️
+                {% endif %}
+            </div>
+            <p>Temperature: <span class="temp">{{ data.get('temperature', 'N/A') }}°C</span></p>
+            <p>Humidity: <span class="humidity">{{ data.get('humidity', 'N/A') }}%</span></p>
+            <p>Condition: <span class="condition">{{ data.get('condition', 'N/A') }}</span></p>
+        </div>
+    {% endif %}
+    <a href="/dashboard">Back to Dashboard</a>
+</body>
+</html>

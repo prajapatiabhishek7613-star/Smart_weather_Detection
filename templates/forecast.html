@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Weather Detection</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        .weather-container {
+            max-width: 400px;
+            margin: 20px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #74b9ff, #0984e3);
+            border-radius: 20px;
+            color: white;
+            text-align: center;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+        .location-prompt {
+            background: #fff;
+            color: #333;
+            padding: 30px;
+            border-radius: 15px;
+            margin: 20px;
+            text-align: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        .location-btn {
+            background: #00b894;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px;
+        }
+        .location-btn:hover {
+            background: #00a085;
+        }
+        .weather-main {
+            font-size: 48px;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+        .weather-desc {
+            font-size: 18px;
+            margin-bottom: 20px;
+            opacity: 0.9;
+        }
+        .weather-details {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .detail-item {
+            background: rgba(255,255,255,0.2);
+            padding: 10px;
+            border-radius: 10px;
+        }
+        .hourly-forecast {
+            display: flex;
+            overflow-x: auto;
+            gap: 15px;
+            margin: 20px 0;
+            padding: 10px 0;
+        }
+        .hourly-item {
+            min-width: 80px;
+            background: rgba(255,255,255,0.2);
+            padding: 10px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .alerts {
+            background: #e17055;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    {% if location_required %}
+    <div class="location-prompt">
+        <h2>📍 Location Access Required</h2>
+        <p>{{ message }}</p>
+        <button class="location-btn" onclick="requestLocation()">📍 Enable Location</button>
+        <button class="location-btn" onclick="showManualInput()">📝 Enter Manually</button>
+        
+        <div id="manual-input" style="display:none; margin-top:20px;">
+            <input type="text" id="city-input" placeholder="Enter city name" style="padding:10px; border-radius:5px; border:1px solid #ddd; margin:10px;">
+            <button class="location-btn" onclick="getWeatherByCity()">Get Weather</button>
+        </div>
+    </div>
+    {% elif data and data.get('error') %}
+    <div class="location-prompt">
+        <h2>❌ Weather Unavailable</h2>
+        <p>{{ data.message }}</p>
+        <button class="location-btn" onclick="requestLocation()">Try Again</button>
+    </div>
+    {% elif data %}
+    <div class="weather-container">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h3>{{ data.location }}</h3>
+            <small>{{ data.location_source }} • {{ data.timestamp.split(' ')[1][:5] }}</small>
+        </div>
+        
+        <div class="weather-main">{{ data.temperature }}°</div>
+        <div class="weather-desc">{{ data.description }}</div>
+        
+        {% if data.feels_like %}
+        <p>Feels like {{ data.feels_like }}°</p>
+        {% endif %}
+        
+        <div class="weather-details">
+            <div class="detail-item">
+                <div>💧 Humidity</div>
+                <div><strong>{{ data.humidity }}%</strong></div>
+            </div>
+            <div class="detail-item">
+                <div>💨 Wind</div>
+                <div><strong>{{ data.wind_speed }} km/h</strong></div>
+            </div>
+            <div class="detail-item">
+                <div>👁 Visibility</div>
+                <div><strong>{{ data.visibility }} km</strong></div>
+            </div>
+            <div class="detail-item">
+                <div>🌡 Pressure</div>
+                <div><strong>{{ data.pressure }} hPa</strong></div>
+            </div>
+            {% if data.sunrise %}
+            <div class="detail-item">
+                <div>🌅 Sunrise</div>
+                <div><strong>{{ data.sunrise }}</strong></div>
+            </div>
+            <div class="detail-item">
+                <div>🌇 Sunset</div>
+                <div><strong>{{ data.sunset }}</strong></div>
+            </div>
+            {% endif %}
+        </div>
+        
+        {% if data.get('hourly_forecast') %}
+        <h4>Hourly Forecast</h4>
+        <div class="hourly-forecast">
+            {% for hour in data.hourly_forecast %}
+            <div class="hourly-item">
+                <div>{{ hour.get('time', 'N/A') }}</div>
+                <div><strong>{{ hour.get('temperature', 'N/A') }}°</strong></div>
+                <div style="font-size:12px;">{{ hour.get('condition', 'N/A') }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        
+        {% if alert %}
+        <div class="alerts">
+            <strong>{{ alert.get('type', 'Alert') }}</strong><br>
+            {{ alert.get('message', 'Weather alert active') }}
+        </div>
+        {% endif %}
+        
+        <button class="location-btn" onclick="refreshWeather()" style="margin-top:20px;">🔄 Refresh</button>
+    </div>
+    {% else %}
+    <div class="loading">
+        <div class="spinner"></div>
+        <p>Detecting your location...</p>
+    </div>
+    {% endif %}
+    
+    <div style="text-align:center; margin:20px;">
+        <a href="/dashboard" style="color:#666; text-decoration:none;">← Back to Dashboard</a>
+    </div>
+
+    <script>
+        let userLocation = null;
+        
+        function requestLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    function(position) {
+                        userLocation = {
+                            lat: position.coords.latitude,
+                            lon: position.coords.longitude
+                        };
+                        window.location.href = `/forecast?lat=${userLocation.lat}&lon=${userLocation.lon}`;
+                    },
+                    function(error) {
+                        alert('Location access denied. Please enter your city manually or enable location permissions.');
+                        showManualInput();
+                    },
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 300000
+                    }
+                );
+            } else {
+                alert('Geolocation is not supported by this browser.');
+                showManualInput();
+            }
+        }
+        
+        function showManualInput() {
+            document.getElementById('manual-input').style.display = 'block';
+        }
+        
+        function getWeatherByCity() {
+            const city = document.getElementById('city-input').value.trim();
+            if (city) {
+                window.location.href = `/forecast?location=${encodeURIComponent(city)}`;
+            } else {
+                alert('Please enter a city name.');
+            }
+        }
+        
+        function refreshWeather() {
+            if (userLocation) {
+                window.location.href = `/forecast?lat=${userLocation.lat}&lon=${userLocation.lon}`;
+            } else {
+                requestLocation();
+            }
+        }
+        
+        // Auto-detect location on page load if no data is shown
+        window.onload = function() {
+            {% if not data and not location_required %}
+            requestLocation();
+            {% endif %}
+        };
+        
+        // Handle Enter key in manual input
+        document.addEventListener('DOMContentLoaded', function() {
+            const cityInput = document.getElementById('city-input');
+            if (cityInput) {
+                cityInput.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        getWeatherByCity();
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>

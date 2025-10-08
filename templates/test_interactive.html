@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Interactive Elements Test</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .test-container { max-width: 800px; margin: 20px auto; padding: 20px; background: white; border-radius: 10px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 8px; }
+        .result { margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1 style="color: #333;">Interactive Elements Test</h1>
+        
+        <div class="test-section">
+            <h3>Dropdown/Select Test</h3>
+            <select id="testSelect" onchange="testSelectChange()">
+                <option value="">Select an option</option>
+                <option value="option1">Option 1</option>
+                <option value="option2">Option 2</option>
+                <option value="option3">Option 3</option>
+            </select>
+            <div id="selectResult" class="result">No selection made</div>
+        </div>
+        
+        <div class="test-section">
+            <h3>Button Test</h3>
+            <button onclick="testButtonClick()">Click Me</button>
+            <button onclick="testButtonClick2()" style="background: #28a745;">Another Button</button>
+            <div id="buttonResult" class="result">No button clicked</div>
+        </div>
+        
+        <div class="test-section">
+            <h3>Input Test</h3>
+            <input type="text" id="testInput" placeholder="Type something..." onkeyup="testInputChange()">
+            <div id="inputResult" class="result">No input entered</div>
+        </div>
+        
+        <div class="test-section">
+            <h3>Tab Navigation Test</h3>
+            <button onclick="focusNext()">Focus Next Element</button>
+            <input type="text" placeholder="Input 1" tabindex="1">
+            <input type="text" placeholder="Input 2" tabindex="2">
+            <select tabindex="3">
+                <option>Select Option</option>
+                <option>Tab Option 1</option>
+                <option>Tab Option 2</option>
+            </select>
+            <button tabindex="4">Tab Button</button>
+        </div>
+        
+        <div class="test-section">
+            <h3>Event Listener Test</h3>
+            <button id="eventButton">Event Listener Button</button>
+            <div id="eventResult" class="result">Event listener not triggered</div>
+        </div>
+    </div>
+    
+    <script>
+        // Test functions
+        function testSelectChange() {
+            const select = document.getElementById('testSelect');
+            const result = document.getElementById('selectResult');
+            result.textContent = `Selected: ${select.value}`;
+            result.style.background = '#d4edda';
+        }
+        
+        function testButtonClick() {
+            const result = document.getElementById('buttonResult');
+            result.textContent = `Button 1 clicked at ${new Date().toLocaleTimeString()}`;
+            result.style.background = '#d4edda';
+        }
+        
+        function testButtonClick2() {
+            const result = document.getElementById('buttonResult');
+            result.textContent = `Button 2 clicked at ${new Date().toLocaleTimeString()}`;
+            result.style.background = '#cce5ff';
+        }
+        
+        function testInputChange() {
+            const input = document.getElementById('testInput');
+            const result = document.getElementById('inputResult');
+            result.textContent = `Input value: "${input.value}"`;
+            result.style.background = input.value ? '#d4edda' : '#f8f9fa';
+        }
+        
+        function focusNext() {
+            const focusable = document.querySelectorAll('input, select, button');
+            const current = document.activeElement;
+            const currentIndex = Array.from(focusable).indexOf(current);
+            const nextIndex = (currentIndex + 1) % focusable.length;
+            focusable[nextIndex].focus();
+        }
+        
+        // Event listener test
+        document.addEventListener('DOMContentLoaded', function() {
+            const eventButton = document.getElementById('eventButton');
+            const eventResult = document.getElementById('eventResult');
+            
+            if (eventButton) {
+                eventButton.addEventListener('click', function() {
+                    eventResult.textContent = `Event listener worked! Clicked at ${new Date().toLocaleTimeString()}`;
+                    eventResult.style.background = '#d4edda';
+                });
+            }
+            
+            // Test keyboard navigation
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Tab') {
+                    console.log('Tab key pressed');
+                }
+            });
+        });
+        
+        // Console log for debugging
+        console.log('Interactive test page loaded');
+        console.log('Available functions:', {
+            testSelectChange,
+            testButtonClick,
+            testButtonClick2,
+            testInputChange,
+            focusNext
+        });
+    </script>
+</body>
+</html>

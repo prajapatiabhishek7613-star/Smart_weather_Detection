@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>{{ error_title }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>{{ error_title }}</h1>
+        <p>{{ error_message }}</p>
+        <a href="/dashboard">Back to Dashboard</a>
+    </div>
+</body>
+</html>

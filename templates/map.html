@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Interactive Weather Map</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        #map { height: 600px; width: 100%; margin: 20px 0; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .weather-popup { font-size: 14px; min-width: 200px; }
+        .weather-popup h4 { margin: 0 0 10px 0; color: #333; border-bottom: 1px solid #eee; padding-bottom: 5px; }
+        .weather-info { margin: 5px 0; display: flex; justify-content: space-between; }
+        .weather-controls { margin: 20px 0; padding: 15px; background: #f8f9fa; border-radius: 8px; }
+        .control-group { display: inline-block; margin-right: 20px; }
+        .control-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .control-group select, .control-group button { padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; background: white; }
+        .control-group select:focus, .control-group button:focus { outline: 2px solid #007bff; }
+        .control-group button:hover { background: #f8f9fa; }
+        .control-group select:hover { border-color: #007bff; }
+        .legend { position: absolute; bottom: 20px; right: 20px; background: white; padding: 10px; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.2); z-index: 1000; }
+        .legend-item { display: flex; align-items: center; margin: 5px 0; }
+        .legend-color { width: 20px; height: 20px; margin-right: 10px; border-radius: 3px; }
+        .weather-marker { border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+    </style>
+</head>
+<body>
+    <h1>Interactive Weather Map</h1>
+    <p>Click anywhere on the map to get weather information for that location.</p>
+    
+    <div class="weather-controls">
+        <div class="control-group">
+            <label for="layer-select">Weather Layer:</label>
+            <select id="layer-select">
+                <option value="none">None</option>
+                <option value="temperature">Temperature</option>
+                <option value="humidity">Humidity</option>
+                <option value="pressure">Pressure</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <button id="refresh-data">Refresh Data</button>
+        </div>
+        <div class="control-group">
+            <button id="toggle-cities">Toggle Cities</button>
+        </div>
+    </div>
+    
+    <div id="map"></div>
+    
+    <div id="weather-info" style="margin: 20px 0; padding: 15px; background: #f8f9fa; border-radius: 8px; display: none; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+        <h3>Weather Information</h3>
+        <div id="weather-details"></div>
+    </div>
+    
+    <div class="legend" id="legend" style="display: none;">
+        <h4 style="margin: 0 0 10px 0;">Legend</h4>
+        <div id="legend-content"></div>
+    </div>
+    
+    <a href="/dashboard" style="display: inline-block; margin-top: 20px; padding: 10px 20px; background: #007bff; color: white; text-decoration: none; border-radius: 5px;">Back to Dashboard</a>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Initialize map
+        const map = L.map('map').setView([20.5937, 78.9629], 5);
+        
+        // Add multiple tile layers
+        const baseLayers = {
+            'OpenStreetMap': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }),
+            'Satellite': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: '© Esri'
+            })
+        };
+        
+        baseLayers['OpenStreetMap'].addTo(map);
+        L.control.layers(baseLayers).addTo(map);
+        
+        // Global variables
+        let cityMarkers = L.layerGroup().addTo(map);
+        let weatherLayer = null;
+        let showCities = true;
+        
+        // Function to fetch weather data
+        async function getWeatherData(lat, lon) {
+            try {
+                const response = await fetch(`/api/weather?lat=${lat}&lon=${lon}`);
+                const data = await response.json();
+                return data;
+            } catch (error) {
+                console.error('Error fetching weather data:', error);
+                return null;
+            }
+        }
+        
+        // Function to get weather layer data
+        async function getWeatherLayerData(type) {
+            try {
+                const response = await fetch(`/api/weather-layers?type=${type}`);
+                const data = await response.json();
+                return data;
+            } catch (error) {
+                console.error('Error fetching weather layer data:', error);
+                return null;
+            }
+        }
+        
+        // Function to get marker color based on temperature
+        function getMarkerColor(temp) {
+            if (temp < 10) return '#0066cc';
+            if (temp < 20) return '#00cc66';
+            if (temp < 30) return '#ffcc00';
+            if (temp < 35) return '#ff6600';
+            return '#cc0000';
+        }
+        
+        // Function to create weather popup content
+        function createWeatherPopup(weatherData) {
+            if (!weatherData || !weatherData.success) {
+                return '<div class="weather-popup"><h4>Weather Data Unavailable</h4></div>';
+            }
+            
+            const weather = weatherData.weather;
+            const risks = weatherData.risks;
+            
+            return `
+                <div class="weather-popup">
+                    <h4>${weather.location || 'Unknown Location'}</h4>
+                    <div class="weather-info"><span>Temperature:</span><span>${weather.temperature}°C</span></div>
+                    <div class="weather-info"><span>Condition:</span><span>${weather.condition}</span></div>
+                    <div class="weather-info"><span>Humidity:</span><span>${weather.humidity}%</span></div>
+                    <div class="weather-info"><span>Wind Speed:</span><span>${weather.wind_speed} km/h</span></div>
+                    <div class="weather-info"><span>Pressure:</span><span>${weather.pressure} hPa</span></div>
+                    ${risks && risks.risk_level ? `<div class="weather-info"><span>Risk Level:</span><span style="color: ${risks.risk_level === 'High' ? 'red' : risks.risk_level === 'Medium' ? 'orange' : 'green'}">${risks.risk_level}</span></div>` : ''}
+                </div>
+            `;
+        }
+        
+        // Function to create weather layer
+        async function createWeatherLayer(type) {
+            const layerData = await getWeatherLayerData(type);
+            if (!layerData) return null;
+            
+            const layer = L.layerGroup();
+            const legend = document.getElementById('legend');
+            const legendContent = document.getElementById('legend-content');
+            
+            // Create legend
+            let legendItems = [];
+            if (type === 'temperature') {
+                legendItems = [
+                    {color: '#0066cc', label: '< 10°C'},
+                    {color: '#00cc66', label: '10-20°C'},
+                    {color: '#ffcc00', label: '20-30°C'},
+                    {color: '#ff6600', label: '30-35°C'},
+                    {color: '#cc0000', label: '> 35°C'}
+                ];
+            } else if (type === 'humidity') {
+                legendItems = [
+                    {color: '#8B4513', label: '< 30%'},
+                    {color: '#DAA520', label: '30-50%'},
+                    {color: '#32CD32', label: '50-70%'},
+                    {color: '#4169E1', label: '70-90%'},
+                    {color: '#0000FF', label: '> 90%'}
+                ];
+            }
+            
+            legendContent.innerHTML = legendItems.map(item => 
+                `<div class="legend-item"><div class="legend-color" style="background: ${item.color}"></div><span>${item.label}</span></div>`
+            ).join('');
+            legend.style.display = 'block';
+            
+            // Add data points to layer
+            layerData.data.forEach(point => {
+                let color;
+                if (type === 'temperature') {
+                    color = getMarkerColor(point.value);
+                } else if (type === 'humidity') {
+                    if (point.value < 30) color = '#8B4513';
+                    else if (point.value < 50) color = '#DAA520';
+                    else if (point.value < 70) color = '#32CD32';
+                    else if (point.value < 90) color = '#4169E1';
+                    else color = '#0000FF';
+                } else {
+                    color = '#666666';
+                }
+                
+                L.circleMarker([point.lat, point.lon], {
+                    radius: 8,
+                    fillColor: color,
+                    color: 'white',
+                    weight: 1,
+                    opacity: 0.8,
+                    fillOpacity: 0.6
+                }).bindPopup(`${type.charAt(0).toUpperCase() + type.slice(1)}: ${point.value}${type === 'temperature' ? '°C' : type === 'humidity' ? '%' : ' hPa'}`)
+                .addTo(layer);
+            });
+            
+            return layer;
+        }
+        
+        // Handle map clicks
+        map.on('click', async function(e) {
+            const lat = e.latlng.lat.toFixed(4);
+            const lon = e.latlng.lng.toFixed(4);
+            
+            // Show loading popup
+            const loadingPopup = L.popup()
+                .setLatLng(e.latlng)
+                .setContent('<div class="weather-popup">Loading weather data...</div>')
+                .openOn(map);
+            
+            // Fetch weather data
+            const weatherData = await getWeatherData(lat, lon);
+            
+            // Update popup with weather data
+            const weatherPopup = L.popup()
+                .setLatLng(e.latlng)
+                .setContent(createWeatherPopup(weatherData))
+                .openOn(map);
+            
+            // Update info panel
+            if (weatherData && weatherData.success) {
+                const infoPanel = document.getElementById('weather-info');
+                const detailsDiv = document.getElementById('weather-details');
+                const weather = weatherData.weather;
+                const risks = weatherData.risks;
+                
+                detailsDiv.innerHTML = `
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <div>
+                            <p><strong>Location:</strong> ${weather.location || `${lat}, ${lon}`}</p>
+                            <p><strong>Temperature:</strong> ${weather.temperature}°C</p>
+                            <p><strong>Condition:</strong> ${weather.condition}</p>
+                            <p><strong>Humidity:</strong> ${weather.humidity}%</p>
+                        </div>
+                        <div>
+                            <p><strong>Wind Speed:</strong> ${weather.wind_speed} km/h</p>
+                            <p><strong>Pressure:</strong> ${weather.pressure} hPa</p>
+                            <p><strong>Visibility:</strong> ${weather.visibility} km</p>
+                            ${risks && risks.risk_level ? `<p><strong>Risk Level:</strong> <span style="color: ${risks.risk_level === 'High' ? 'red' : risks.risk_level === 'Medium' ? 'orange' : 'green'}">${risks.risk_level}</span></p>` : ''}
+                        </div>
+                    </div>
+                `;
+                
+                infoPanel.style.display = 'block';
+            } else {
+                document.getElementById('weather-info').style.display = 'none';
+            }
+        });
+        
+        // Initialize cities with weather data
+        const citiesWeather = {{ cities_weather | tojsonfilter | safe }};
+        
+        function loadCityMarkers() {
+            cityMarkers.clearLayers();
+            
+            const cities = [
+                {name: 'Mumbai', lat: 19.0760, lon: 72.8777},
+                {name: 'Delhi', lat: 28.7041, lon: 77.1025},
+                {name: 'Bangalore', lat: 12.9716, lon: 77.5946},
+                {name: 'Chennai', lat: 13.0827, lon: 80.2707},
+                {name: 'Kolkata', lat: 22.5726, lon: 88.3639},
+                {name: 'Hyderabad', lat: 17.3850, lon: 78.4867}
+            ];
+            
+            cities.forEach(city => {
+                const cityWeather = citiesWeather.find(cw => cw.name === city.name);
+                const temp = cityWeather ? cityWeather.weather.temperature : 25;
+                const color = getMarkerColor(temp);
+                
+                const marker = L.circleMarker([city.lat, city.lon], {
+                    radius: 12,
+                    fillColor: color,
+                    color: 'white',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.8,
+                    className: 'weather-marker'
+                }).bindPopup(`<b>${city.name}</b><br>Loading weather data...`)
+                .on('click', async function(e) {
+                    this.setPopupContent('<div class="weather-popup">Loading...</div>');
+                    const weatherData = await getWeatherData(city.lat, city.lon);
+                    this.setPopupContent(createWeatherPopup(weatherData));
+                });
+                
+                cityMarkers.addLayer(marker);
+            });
+        }
+        
+        // Load initial city markers
+        loadCityMarkers();
+        
+        // Event handlers with error handling
+        document.addEventListener('DOMContentLoaded', function() {
+            const layerSelect = document.getElementById('layer-select');
+            const refreshBtn = document.getElementById('refresh-data');
+            const toggleBtn = document.getElementById('toggle-cities');
+            
+            if (layerSelect) {
+                layerSelect.addEventListener('change', async function(e) {
+                    try {
+                        const selectedLayer = e.target.value;
+                        console.log('Layer selected:', selectedLayer);
+                        
+                        // Remove existing weather layer
+                        if (weatherLayer) {
+                            map.removeLayer(weatherLayer);
+                            weatherLayer = null;
+                            document.getElementById('legend').style.display = 'none';
+                        }
+                        
+                        // Add new weather layer
+                        if (selectedLayer !== 'none') {
+                            weatherLayer = await createWeatherLayer(selectedLayer);
+                            if (weatherLayer) {
+                                map.addLayer(weatherLayer);
+                            }
+                        }
+                    } catch (error) {
+                        console.error('Error changing layer:', error);
+                    }
+                });
+            }
+            
+            if (refreshBtn) {
+                refreshBtn.addEventListener('click', function() {
+                    try {
+                        console.log('Refreshing data...');
+                        loadCityMarkers();
+                        // Refresh current weather layer if active
+                        const currentLayer = layerSelect ? layerSelect.value : 'none';
+                        if (currentLayer !== 'none' && layerSelect) {
+                            layerSelect.dispatchEvent(new Event('change'));
+                        }
+                    } catch (error) {
+                        console.error('Error refreshing data:', error);
+                    }
+                });
+            }
+            
+            if (toggleBtn) {
+                toggleBtn.addEventListener('click', function() {
+                    try {
+                        console.log('Toggling cities...');
+                        if (showCities) {
+                            map.removeLayer(cityMarkers);
+                            this.textContent = 'Show Cities';
+                        } else {
+                            map.addLayer(cityMarkers);
+                            this.textContent = 'Hide Cities';
+                        }
+                        showCities = !showCities;
+                    } catch (error) {
+                        console.error('Error toggling cities:', error);
+                    }
+                });
+            }
+        });
+        
+
+        
+        // Auto-refresh data every 5 minutes
+        setInterval(function() {
+            if (document.getElementById('layer-select').value !== 'none') {
+                document.getElementById('refresh-data').click();
+            }
+        }, 300000);
+    </script>
+</body>
+</html>

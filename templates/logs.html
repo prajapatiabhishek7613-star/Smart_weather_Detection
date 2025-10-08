@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>System Logs</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <h2>System Logs</h2>
+    <div class="logs-container">
+        {% if logs %}
+            {% for log in logs %}
+                <div class="log-entry">
+                    <span class="timestamp">{{ log.timestamp }}</span>
+                    <span class="level {{ log.level.lower() }}">{{ log.level }}</span>
+                    <span class="message">{{ log.message }}</span>
+                </div>
+            {% endfor %}
+        {% else %}
+            <p>No logs available.</p>
+        {% endif %}
+    </div>
+    <a href="/dashboard">Back to Dashboard</a>
+</body>
+</html>
